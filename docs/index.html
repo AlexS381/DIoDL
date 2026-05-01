@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DIoDL — Deny Implementation on DNS Legitimation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg:       #0d0f11;
+    --surface:  #13171a;
+    --surface2: #1a1f24;
+    --border:   #2a3038;
+    --text:     #c8d0d8;
+    --muted:    #5a6472;
+    --accent:   #00c896;
+    --danger:   #e05555;
+    --warn:     #d4a017;
+    --info:     #4a9eff;
+    --mono:     'IBM Plex Mono', monospace;
+    --sans:     'IBM Plex Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Layout */
+  .page { max-width: 960px; margin: 0 auto; padding: 0 24px 80px; }
+
+  /* Header */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 40px 0 32px;
+    margin-bottom: 48px;
+  }
+  .header-inner { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+  .logo {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: -0.5px;
+  }
+  .tagline {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+    margin-top: 4px;
+  }
+  .nav {
+    display: flex;
+    gap: 24px;
+    margin-top: 24px;
+  }
+  .nav a {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--mono);
+    transition: color .15s;
+  }
+  .nav a:hover { color: var(--accent); text-decoration: none; }
+
+  /* Sections */
+  section { margin-bottom: 64px; }
+  h2 {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 24px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  p { color: var(--text); margin-bottom: 12px; }
+  p:last-child { margin-bottom: 0; }
+
+  /* Diagram */
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 32px 24px;
+    overflow-x: auto;
+  }
+  svg text { font-family: var(--mono); }
+
+  /* Test harness */
+  .harness {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .harness-toolbar {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    flex-wrap: wrap;
+  }
+  .toolbar-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toolbar-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  select:focus { outline: 1px solid var(--accent); }
+
+  .harness-body { display: flex; min-height: 420px; }
+
+  .case-list {
+    width: 220px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  .case-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background .1s;
+  }
+  .case-item:hover { background: var(--surface2); }
+  .case-item.active { background: var(--surface2); border-left: 2px solid var(--accent); }
+  .case-item.active .case-num { color: var(--accent); }
+  .case-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .case-title {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .harness-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+
+  .case-header {
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .case-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .run-btn {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 6px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, color .15s;
+    flex-shrink: 0;
+  }
+  .run-btn:hover { background: var(--accent); color: var(--bg); }
+  .run-btn:active { transform: scale(0.97); }
+
+  .pipeline {
+    flex: 1;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    overflow-y: auto;
+  }
+  .step {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    opacity: 0;
+    transform: translateX(-6px);
+    transition: opacity .2s, transform .2s, border-color .2s, background .2s;
+  }
+  .step.visible { opacity: 1; transform: translateX(0); }
+  .step-marker { font-size: 11px; min-width: 14px; }
+  .step-label { color: var(--muted); min-width: 160px; }
+  .step-detail { color: var(--text); }
+
+  .step.s-pass   { border-color: #1a3a2a; background: #0d1f16; }
+  .step.s-pass .step-marker { color: var(--accent); }
+  .step.s-pass .step-label { color: #3a7a5a; }
+
+  .step.s-block  { border-color: #3a1a1a; background: #1f0d0d; }
+  .step.s-block .step-marker { color: var(--danger); }
+  .step.s-block .step-label { color: #7a3a3a; }
+
+  .step.s-warn   { border-color: #3a2a0a; background: #1f190d; }
+  .step.s-warn .step-marker { color: var(--warn); }
+  .step.s-warn .step-label { color: #7a5a1a; }
+
+  .step.s-info   { border-color: var(--border); }
+  .step.s-info .step-marker { color: var(--muted); }
+  .step.s-info .step-label { color: var(--muted); }
+
+  .step.s-allow       { border-color: #1a3a2a; background: #0d1f16; }
+  .step.s-allow .step-marker { color: var(--accent); }
+  .step.s-allow_warn  { border-color: #3a2a0a; background: #1f190d; }
+  .step.s-allow_warn .step-marker { color: var(--warn); }
+
+  .outcome-row {
+    padding: 10px 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .outcome-label { color: var(--muted); }
+  .outcome-val { font-weight: 500; }
+  .outcome-val.allow      { color: var(--accent); }
+  .outcome-val.allow_warn { color: var(--warn); }
+  .outcome-val.block_warn { color: var(--warn); }
+  .outcome-val.block      { color: var(--danger); }
+
+  /* Log */
+  .log-panel {
+    border-top: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .log-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .log-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .log-clear {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    cursor: pointer;
+    background: none;
+    border: none;
+    padding: 0;
+  }
+  .log-clear:hover { color: var(--text); }
+  .log-entries {
+    padding: 8px 20px 12px;
+    max-height: 160px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .log-entry {
+    padding: 2px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .log-entry:last-child { border-bottom: none; }
+  .log-entry.allow      { color: var(--accent); }
+  .log-entry.allow_warn { color: var(--warn); }
+  .log-entry.block_warn { color: var(--warn); }
+  .log-entry.block      { color: var(--danger); }
+  .log-empty { color: var(--muted); font-style: italic; }
+
+  /* PF table */
+  .pf-table-wrap {
+    padding: 8px 20px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .pf-table-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+  }
+  .pf-entries {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pf-entry {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    gap: 12px;
+  }
+  .pf-ip { color: var(--accent); min-width: 90px; }
+  .pf-empty { font-family: var(--mono); font-size: 11px; color: var(--muted); font-style: italic; }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 20px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+    flex-wrap: wrap;
+  }
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .stat-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .stat-dot.allow      { background: var(--accent); }
+  .stat-dot.allow_warn { background: var(--warn); }
+  .stat-dot.block      { background: var(--danger); }
+  .stat-count { font-weight: 500; color: var(--text); }
+  .stat-label { color: var(--muted); }
+
+  /* Principle cards */
+  .principles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .principle-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+  .principle-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .principle-desc { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+  @media (max-width: 640px) {
+    .principles { grid-template-columns: 1fr; }
+    .harness-body { flex-direction: column; }
+    .case-list { width: 100%; border-right: none; border-bottom: 1px solid var(--border); max-height: 200px; }
+    .step-label { min-width: 100px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">DIoDL</div>
+    <div class="tagline">Deny Implementation on DNS Legitimation</div>
+    <nav class="nav">
+      <a href="#concept">Concept</a>
+      <a href="#flow">Decision flow</a>
+      <a href="#harness">Test harness</a>
+      <a href="https://github.com/YOUR_REPO/DIoDL">GitHub</a>
+      <a href="https://github.com/YOUR_REPO/DIoDL/blob/main/docs/DESIGN.md">Design doc</a>
+    </nav>
+  </div>
+</header>
+
+<div class="page">
+
+  <section id="concept">
+    <h2>Concept</h2>
+    <p>VLAN segmentation protects your network from compromised IoT devices. It does not prevent those devices from attacking the rest of the internet. A device in an isolated VLAN can still participate in botnets, DDoS, or outbound exfiltration.</p>
+    <p>DIoDL takes a different position: <strong style="color:var(--text)">no outbound connection is legitimate unless it was preceded by a DNS query matching an authorized legitimation policy</strong>. The DNS query is the declaration of intent. DIoDL intercepts it, verifies it, and only then opens the path — for that device, to that destination, for the duration of the DNS TTL. Everything else is denied by default.</p>
+
+    <div class="principles" style="margin-top:24px">
+      <div class="principle-card">
+        <div class="principle-name">Default deny</div>
+        <div class="principle-desc">Nothing passes without prior legitimation. Absence of a rule is a denial.</div>
+      </div>
+      <div class="principle-card">
+        <div class="principle-name">DNS as the gate</div>
+        <div class="principle-desc">No DNS query, no connection. The device must declare intent before acting.</div>
+      </div>
+      <div class="principle-card">
+        <div class="principle-name">Passive aggregation</div>
+        <div class="principle-desc">DIoDL aggregates data that already exists — DNS queries, pf logs, ARP tables, DHCP leases. No agents, no polling, no extra traffic.</div>
+      </div>
+      <div class="principle-card">
+        <div class="principle-name">Fail loud</div>
+        <div class="principle-desc">Missing or misconfigured dependencies are reported clearly. DIoDL does not start in a partial or silent failure state.</div>
+      </div>
+    </div>
+  </section>
+
+  <section id="flow">
+    <h2>Decision flow</h2>
+    <div class="diagram-wrap">
+      <svg width="100%" viewBox="0 0 860 1060" role="img">
+        <title>DIoDL decision flow</title>
+        <desc>Logical flowchart of how DIoDL processes DNS queries and connection attempts from IoT devices.</desc>
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#5a6472" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-g" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#00c896" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#e05555" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+          <marker id="arr-y" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M2 1L8 5L2 9" fill="none" stroke="#d4a017" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+
+        <!-- START -->
+        <rect x="280" y="20" width="220" height="40" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="390" y="45" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">DNS query arrives</text>
+        <line x1="390" y1="60" x2="390" y2="90" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+
+        <!-- Interface check y=90 -->
+        <rect x="250" y="90" width="280" height="48" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="390" y="110" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">On monitored interface?</text>
+        <text x="390" y="128" text-anchor="middle" fill="#5a6472" font-size="11">per-interface config</text>
+        <line x1="250" y1="114" x2="140" y2="114" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="193" y="108" text-anchor="middle" fill="#5a6472" font-size="11">no</text>
+        <rect x="60" y="94" width="80" height="40" rx="6" fill="#0d1f16" stroke="#1a3a2a" stroke-width="0.5"/>
+        <text x="100" y="119" text-anchor="middle" fill="#00c896" font-size="12">pass through</text>
+        <line x1="390" y1="138" x2="390" y2="168" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="400" y="158" fill="#5a6472" font-size="11">yes</text>
+
+        <!-- Pass list y=168 -->
+        <rect x="250" y="168" width="280" height="48" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="390" y="188" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">Device in pass list?</text>
+        <text x="390" y="206" text-anchor="middle" fill="#5a6472" font-size="11">MAC → diodl_passlist</text>
+        <line x1="530" y1="192" x2="640" y2="192" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="583" y="186" text-anchor="middle" fill="#5a6472" font-size="11">yes</text>
+        <rect x="640" y="172" width="120" height="40" rx="6" fill="#1f190d" stroke="#3a2a0a" stroke-width="0.5"/>
+        <text x="700" y="188" text-anchor="middle" fill="#d4a017" font-size="11" font-weight="500">pass — warn</text>
+        <text x="700" y="203" text-anchor="middle" fill="#7a5a1a" font-size="11">dashboard flag</text>
+        <line x1="390" y1="216" x2="390" y2="246" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="400" y="236" fill="#5a6472" font-size="11">no</text>
+
+        <!-- OUI → group y=246 -->
+        <rect x="250" y="246" width="280" height="48" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="390" y="266" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">OUI → group</text>
+        <text x="390" y="284" text-anchor="middle" fill="#5a6472" font-size="11">cache first / static OUI DB</text>
+        <line x1="530" y1="270" x2="640" y2="270" stroke="#d4a017" stroke-width="0.5" marker-end="url(#arr-y)"/>
+        <text x="583" y="264" text-anchor="middle" fill="#5a6472" font-size="11">unknown</text>
+        <rect x="640" y="252" width="120" height="36" rx="6" fill="#1f190d" stroke="#3a2a0a" stroke-width="0.5"/>
+        <text x="700" y="270" text-anchor="middle" fill="#d4a017" font-size="11" font-weight="500">quarantine group</text>
+        <text x="700" y="283" text-anchor="middle" fill="#7a5a1a" font-size="11">conservative policy</text>
+        <line x1="390" y1="294" x2="390" y2="324" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+
+        <!-- Legitimation policy y=324 — now includes port/proto -->
+        <rect x="200" y="324" width="360" height="60" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="390" y="344" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">Domain + port/proto in legitimation policy?</text>
+        <text x="390" y="362" text-anchor="middle" fill="#5a6472" font-size="11">vendor list / behavioral consensus / manual override</text>
+        <text x="390" y="377" text-anchor="middle" fill="#5a6472" font-size="10">e.g. api.meross.com tcp/443 · mqtt.meross.com tcp/8883</text>
+        <line x1="200" y1="354" x2="120" y2="354" stroke="#e05555" stroke-width="0.5" marker-end="url(#arr-r)"/>
+        <text x="158" y="348" text-anchor="middle" fill="#5a6472" font-size="11">no</text>
+        <rect x="30" y="334" width="90" height="40" rx="6" fill="#1f0d0d" stroke="#3a1a1a" stroke-width="0.5"/>
+        <text x="75" y="349" text-anchor="middle" fill="#e05555" font-size="11" font-weight="500">block DNS</text>
+        <text x="75" y="364" text-anchor="middle" fill="#7a3a3a" font-size="11">log → dashboard</text>
+        <line x1="390" y1="384" x2="390" y2="414" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="400" y="404" fill="#5a6472" font-size="11">yes</text>
+
+        <!-- Cache check y=414 -->
+        <rect x="240" y="414" width="300" height="48" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="390" y="434" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">IP:port in pf table?</text>
+        <text x="390" y="452" text-anchor="middle" fill="#5a6472" font-size="11">cache hit — TTL still valid</text>
+
+        <!-- cache hit → right rail down to DNS respond at y=610 -->
+        <line x1="540" y1="438" x2="640" y2="438" stroke="#00c896" stroke-width="0.5" marker-end="url(#arr-g)"/>
+        <text x="588" y="432" text-anchor="middle" fill="#5a6472" font-size="11">hit</text>
+        <line x1="680" y1="438" x2="680" y2="630" stroke="#00c896" stroke-width="0.5"/>
+        <line x1="680" y1="630" x2="540" y2="630" stroke="#00c896" stroke-width="0.5" marker-end="url(#arr-g)"/>
+        <text x="700" y="536" fill="#3a7a5a" font-size="11">zero</text>
+        <text x="700" y="549" fill="#3a7a5a" font-size="11">latency</text>
+
+        <!-- miss → down -->
+        <line x1="390" y1="462" x2="390" y2="492" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="400" y="482" fill="#5a6472" font-size="11">miss</text>
+
+        <!-- Timing mode y=492 -->
+        <rect x="240" y="492" width="300" height="48" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="390" y="512" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">Timing mode?</text>
+        <text x="390" y="530" text-anchor="middle" fill="#5a6472" font-size="11">per-interface / per-device override</text>
+
+        <!-- blocking branch — pfctl left, then line down to DNS respond -->
+        <line x1="240" y1="516" x2="150" y2="516" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="193" y="510" text-anchor="middle" fill="#5a6472" font-size="11">blocking</text>
+        <rect x="40" y="496" width="110" height="40" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="95" y="511" text-anchor="middle" fill="#c8d0d8" font-size="11" font-weight="500">pfctl add IP:port</text>
+        <text x="95" y="526" text-anchor="middle" fill="#5a6472" font-size="11">wait confirm</text>
+        <!-- blocking arm goes down then right to DNS respond -->
+        <line x1="95" y1="536" x2="95" y2="618" stroke="#5a6472" stroke-width="0.5"/>
+        <line x1="95" y1="618" x2="300" y2="618" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+
+        <!-- async branch — right, forward DNS immediately, pfctl in bg -->
+        <line x1="540" y1="516" x2="620" y2="516" stroke="#5a6472" stroke-width="0.5"/>
+        <line x1="620" y1="516" x2="620" y2="596" stroke="#5a6472" stroke-width="0.5"/>
+        <line x1="620" y1="596" x2="540" y2="596" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+        <text x="638" y="540" fill="#5a6472" font-size="11">async</text>
+        <text x="638" y="554" fill="#5a6472" font-size="11">bg thread</text>
+
+        <!-- DNS respond y=596 (async lands here), blocking arm lands at y=618 -->
+        <!-- Place DNS respond node at y=596, height=40 → bottom at 636 -->
+        <rect x="300" y="596" width="240" height="44" rx="6" fill="#0d1f16" stroke="#1a3a2a" stroke-width="0.5"/>
+        <text x="420" y="613" text-anchor="middle" fill="#00c896" font-size="12" font-weight="500">DNS response to device</text>
+        <text x="420" y="630" text-anchor="middle" fill="#3a7a5a" font-size="11">IP:port in pf table, rule active</text>
+
+        <line x1="420" y1="640" x2="420" y2="670" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+
+        <!-- Device connects y=670 -->
+        <rect x="300" y="670" width="240" height="40" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="420" y="685" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">Device connects</text>
+        <text x="420" y="700" text-anchor="middle" fill="#5a6472" font-size="11">outbound — IP:port checked</text>
+        <line x1="420" y1="710" x2="420" y2="740" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+
+        <!-- IP:port in group pf table? y=740 -->
+        <rect x="260" y="740" width="320" height="48" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="420" y="760" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">IP:port in group pf table?</text>
+        <text x="420" y="778" text-anchor="middle" fill="#5a6472" font-size="11">diodl_brand_dst — port anomaly → alert</text>
+
+        <!-- yes → allowed -->
+        <line x1="580" y1="764" x2="660" y2="764" stroke="#00c896" stroke-width="0.5" marker-end="url(#arr-g)"/>
+        <text x="618" y="758" text-anchor="middle" fill="#5a6472" font-size="11">yes</text>
+        <rect x="660" y="744" width="80" height="40" rx="6" fill="#0d1f16" stroke="#1a3a2a" stroke-width="0.5"/>
+        <text x="700" y="769" text-anchor="middle" fill="#00c896" font-size="12" font-weight="500">allowed</text>
+
+        <!-- no → blocked -->
+        <line x1="260" y1="764" x2="160" y2="764" stroke="#e05555" stroke-width="0.5" marker-end="url(#arr-r)"/>
+        <text x="208" y="758" text-anchor="middle" fill="#5a6472" font-size="11">no</text>
+        <rect x="50" y="744" width="110" height="40" rx="6" fill="#1f0d0d" stroke="#3a1a1a" stroke-width="0.5"/>
+        <text x="105" y="759" text-anchor="middle" fill="#e05555" font-size="11" font-weight="500">blocked</text>
+        <text x="105" y="774" text-anchor="middle" fill="#7a3a3a" font-size="11">default deny / log</text>
+
+        <!-- Separator -->
+        <line x1="40" y1="826" x2="790" y2="826" stroke="#2a3038" stroke-width="0.5" stroke-dasharray="4 3"/>
+        <text x="420" y="844" text-anchor="middle" fill="#5a6472" font-size="11">hardcoded IP path — no prior DNS query</text>
+
+        <!-- Hardcoded IP y=854 -->
+        <rect x="280" y="854" width="280" height="40" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="420" y="869" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">Connection, no prior DNS</text>
+        <text x="420" y="884" text-anchor="middle" fill="#5a6472" font-size="11">pf default deny → log → DIoDL reads</text>
+        <line x1="420" y1="894" x2="420" y2="924" stroke="#5a6472" stroke-width="0.5" marker-end="url(#arr)"/>
+
+        <!-- Static whitelist y=924 -->
+        <rect x="260" y="924" width="320" height="48" rx="6" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="420" y="944" text-anchor="middle" fill="#c8d0d8" font-size="12" font-weight="500">IP in static whitelist?</text>
+        <text x="420" y="962" text-anchor="middle" fill="#5a6472" font-size="11">PTR lookup — context only, cached</text>
+
+        <!-- yes → allow_warn -->
+        <line x1="580" y1="948" x2="660" y2="948" stroke="#d4a017" stroke-width="0.5" marker-end="url(#arr-y)"/>
+        <text x="618" y="942" text-anchor="middle" fill="#5a6472" font-size="11">yes</text>
+        <rect x="660" y="930" width="110" height="36" rx="6" fill="#1f190d" stroke="#3a2a0a" stroke-width="0.5"/>
+        <text x="715" y="945" text-anchor="middle" fill="#d4a017" font-size="11" font-weight="500">allow_warn</text>
+        <text x="715" y="958" text-anchor="middle" fill="#7a5a1a" font-size="11">always logged</text>
+
+        <!-- no → block HIGH -->
+        <line x1="260" y1="948" x2="160" y2="948" stroke="#e05555" stroke-width="0.5" marker-end="url(#arr-r)"/>
+        <text x="208" y="942" text-anchor="middle" fill="#5a6472" font-size="11">no</text>
+        <rect x="40" y="930" width="120" height="36" rx="6" fill="#1f0d0d" stroke="#3a1a1a" stroke-width="0.5"/>
+        <text x="100" y="944" text-anchor="middle" fill="#e05555" font-size="11" font-weight="500">block — high priority</text>
+        <text x="100" y="957" text-anchor="middle" fill="#7a3a3a" font-size="11">dashboard flag</text>
+
+        <!-- legend -->
+        <rect x="40" y="1010" width="10" height="10" rx="2" fill="#0d1f16" stroke="#1a3a2a" stroke-width="0.5"/>
+        <text x="56" y="1020" fill="#5a6472" font-size="11">allow</text>
+        <rect x="120" y="1010" width="10" height="10" rx="2" fill="#1f190d" stroke="#3a2a0a" stroke-width="0.5"/>
+        <text x="136" y="1020" fill="#5a6472" font-size="11">allow_warn</text>
+        <rect x="240" y="1010" width="10" height="10" rx="2" fill="#1f0d0d" stroke="#3a1a1a" stroke-width="0.5"/>
+        <text x="256" y="1020" fill="#5a6472" font-size="11">block</text>
+        <rect x="310" y="1010" width="10" height="10" rx="2" fill="#13171a" stroke="#2a3038" stroke-width="0.5"/>
+        <text x="326" y="1020" fill="#5a6472" font-size="11">decision</text>
+      </svg>
+    </div>
+  </section>
+
+  <section id="harness">
+    <h2>Test harness</h2>
+    <div class="harness">
+
+      <div class="harness-toolbar">
+        <div class="toolbar-group">
+          <span class="toolbar-label">Timing</span>
+          <select id="timing-mode">
+            <option value="blocking">Blocking (IoT default)</option>
+            <option value="async">Async (general purpose)</option>
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <span class="toolbar-label">Log filter</span>
+          <select id="log-filter">
+            <option value="block">Block only</option>
+            <option value="block_warn">Block + warn</option>
+            <option value="allow_warn" selected>Allow_warn + above</option>
+            <option value="allow">All events</option>
+          </select>
+        </div>
+        <div class="toolbar-group">
+          <span class="toolbar-label">Quarantine</span>
+          <select id="quarantine-mode">
+            <option value="block">Block (default)</option>
+            <option value="learning">Learning mode</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="harness-body">
+        <div class="case-list" id="case-list"></div>
+        <div class="harness-main">
+          <div class="case-header">
+            <div>
+              <h3 id="case-title">Select a test case</h3>
+              <div class="case-desc" id="case-desc">Choose from the list on the left, then run.</div>
+            </div>
+            <button class="run-btn" onclick="runTest()">Run ▶</button>
+          </div>
+          <div class="pipeline" id="pipeline">
+            <div style="color:var(--muted);font-family:var(--mono);font-size:12px;padding:8px 0">No test running.</div>
+          </div>
+          <div class="outcome-row" id="outcome-row" style="display:none">
+            <span class="outcome-label">Outcome:</span>
+            <span class="outcome-val" id="outcome-val"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-bar" id="stats-bar">
+        <div class="stat"><div class="stat-dot allow"></div><span class="stat-count" id="ct-allow">0</span><span class="stat-label">allow</span></div>
+        <div class="stat"><div class="stat-dot allow_warn"></div><span class="stat-count" id="ct-allow_warn">0</span><span class="stat-label">allow_warn</span></div>
+        <div class="stat"><div class="stat-dot block"></div><span class="stat-count" id="ct-block">0</span><span class="stat-label">block</span></div>
+      </div>
+
+      <div class="pf-table-wrap">
+        <div class="pf-table-title">pf table state</div>
+        <div class="pf-entries" id="pf-entries"><div class="pf-empty">Empty.</div></div>
+      </div>
+
+      <div class="log-panel">
+        <div class="log-header">
+          <span class="log-title">Event log</span>
+          <button class="log-clear" onclick="clearLog()">Clear</button>
+        </div>
+        <div class="log-entries" id="log-entries"><div class="log-empty">No events.</div></div>
+      </div>
+
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ---------------------------------------------------------------------------
+// Simulated state — mirrors the Python data structures in the real modules
+// ---------------------------------------------------------------------------
+
+// PolicyEntry equivalents: {domain, port, protocol, wildcard}
+// Mirrors core/legitimation.py PolicyEntry + _ENTRY_RE format
+const LISTS = {
+  meross: [
+    {domain:"api.meross.com",        port:443,  protocol:"tcp", wildcard:false},
+    {domain:"iot.meross.com",        port:443,  protocol:"tcp", wildcard:false},
+    {domain:"mqtt.meross.com",       port:8883, protocol:"tcp", wildcard:false},
+    {domain:"time.cloudflare.com",   port:123,  protocol:"udp", wildcard:false},
+    {domain:"*.meross.com",          port:443,  protocol:"tcp", wildcard:true},
+  ],
+  philips: [
+    {domain:"api.philips.com",       port:443,  protocol:"tcp", wildcard:false},
+    {domain:"ota.philips.com",       port:443,  protocol:"tcp", wildcard:false},
+    {domain:"*.philips.lighting",    port:443,  protocol:"tcp", wildcard:true},
+  ],
+};
+
+// static_ip_whitelist from diodl.conf: {ip: group_str}
+// Mirrors _HardcodedIpPoller._static_whitelist — value is group, not {group,ttl}
+const STATIC_WHITELIST = {
+  "5.6.7.8": "meross",
+};
+
+// OUI database: {oui_prefix: group}
+// Mirrors DiodlCache._oui populated by _load_oui_db()
+const OUI_DB = {
+  "aa:bb:cc": "meross",
+  "dd:ee:ff": "philips",
+};
+
+// Pass list: array of MAC strings (lowercase)
+// Mirrors _config["passlist"] checked in _is_passlist()
+const PASS_LIST = ["dd:ee:ff:44:55:66"];
+
+// OverrideStore state: {group_domain_key: "allow"|"deny"}
+// Mirrors OverrideStore._overrides dict keyed by (group, domain)
+const OVERRIDES = {
+  "meross|override-deny.com":  "deny",
+  "meross|override-allow.net": "allow",
+};
+
+// PTR lookup simulation (cached results)
+// Mirrors DiodlCache._ptr namespace
+const PTR_CACHE = {
+  "9.9.9.1": "ptr.unknown-host.net",
+  "5.6.7.8": "mqtt.meross.com",
+};
+
+// ConsensusTracker state: {group: {domain: Set<mac>}}
+// and device last-seen: {group: {mac: timestamp}}
+// Mirrors ConsensusTracker._queries and ._devices
+// threshold=0.80, min_device_count=3
+const CONSENSUS_THRESHOLD   = 0.80;
+const CONSENSUS_MIN_DEVICES = 3;
+let CONSENSUS_QUERIES = {};  // {group: {domain: [mac,...]}}
+let CONSENSUS_DEVICES = {};  // {group: {mac: ts}}
+
+// ---------------------------------------------------------------------------
+// Runtime state
+// ---------------------------------------------------------------------------
+
+// pf table: {ip: {group, port, protocol, inserted, expires, ttl}}
+// Mirrors TableEntry from platform/base.py
+let PF_TABLE = {};
+
+// OUI group cache: {mac: group}
+// Mirrors DiodlCache._oui (as a lookup cache in the harness)
+let GROUP_CACHE = {};
+
+let logEntries  = [];
+let counts      = {allow:0, allow_warn:0, block:0};
+let selectedCase = 0;
+
+// Log severity order — aligned with diodl.py log levels
+const LOG_SEVERITY = ["block", "allow_warn", "allow"];
+
+// ---------------------------------------------------------------------------
+// Core helpers — mirror actual Python functions
+// ---------------------------------------------------------------------------
+
+function sev(l){ return LOG_SEVERITY.indexOf(l); }
+function ts(){ return new Date().toLocaleTimeString('it-IT',{hour12:false}); }
+
+// Mirrors DiodlCache.get_oui() — extract OUI prefix from MAC
+function ouiPrefix(mac){ return mac.toLowerCase().split(":").slice(0,3).join(":"); }
+
+// Mirrors _resolve_group() in diodl.py:
+//   1. Check OUI cache (DiodlCache.get_oui)
+//   2. Unknown → quarantine
+function resolveGroup(mac){
+  if(GROUP_CACHE[mac]) return {group:GROUP_CACHE[mac], cached:true};
+  const prefix = ouiPrefix(mac);
+  const g = OUI_DB[prefix] || null;
+  if(g) GROUP_CACHE[mac] = g;
+  return {group: g || "quarantine", cached:false};
+}
+
+// Mirrors _is_passlist() in diodl.py
+function isPasslisted(mac){
+  return PASS_LIST.map(m=>m.toLowerCase()).includes(mac.toLowerCase());
+}
+
+// Mirrors _domain_matches() in legitimation.py
+function domainMatches(query, entry){
+  const q = query.toLowerCase();
+  const d = entry.domain.toLowerCase();
+  if(!entry.wildcard) return q === d;
+  // wildcard: "*.cdn.example.com" — suffix match at label boundary
+  const suffix = d.slice(2); // strip "*."
+  if(q === suffix) return false;
+  return q.endsWith("." + suffix);
+}
+
+// Mirrors LegitimationPolicy._list_match() — returns first matching PolicyEntry or null
+function listMatch(group, domain){
+  const entries = LISTS[group] || [];
+  for(const e of entries){
+    if(domainMatches(domain, e)) return e;
+  }
+  return null;
+}
+
+// Mirrors OverrideStore.get() — keyed by "group|domain"
+function overrideGet(group, domain){
+  return OVERRIDES[`${group}|${domain.toLowerCase()}`] || null;
+}
+
+// Mirrors ConsensusTracker.observe()
+function consensusObserve(group, domain, mac){
+  if(!CONSENSUS_DEVICES[group]) CONSENSUS_DEVICES[group] = {};
+  CONSENSUS_DEVICES[group][mac] = Date.now();
+  if(!CONSENSUS_QUERIES[group]) CONSENSUS_QUERIES[group] = {};
+  if(!CONSENSUS_QUERIES[group][domain]) CONSENSUS_QUERIES[group][domain] = [];
+  if(!CONSENSUS_QUERIES[group][domain].includes(mac))
+    CONSENSUS_QUERIES[group][domain].push(mac);
+}
+
+// Mirrors ConsensusTracker.is_consensus()
+function isConsensus(group, domain){
+  const devices = CONSENSUS_DEVICES[group] || {};
+  const activeMacs = Object.keys(devices); // simplified: no 24h window in harness
+  const nActive = activeMacs.length;
+  if(nActive < CONSENSUS_MIN_DEVICES) return false;
+  const queriers = (CONSENSUS_QUERIES[group]||{})[domain.toLowerCase()] || [];
+  const activeQueriers = queriers.filter(m => activeMacs.includes(m));
+  return (activeQueriers.length / nActive) >= CONSENSUS_THRESHOLD;
+}
+
+// Mirrors LegitimationPolicy.check() — evaluation order from legitimation.py:
+//   1. Manual override DENY
+//   2. Quarantine group (block or learning)
+//   3. Manual override ALLOW
+//   4. Vendor list match (→ port+protocol from PolicyEntry)
+//   5. Behavioral consensus (→ tcp/443)
+//   6. Default deny
+function legitimationCheck(group, domain, quarantinePolicy){
+  const d = domain.toLowerCase();
+
+  // 1. Override DENY — always wins
+  const ov = overrideGet(group, d);
+  if(ov === "deny")
+    return {result:"DENY", port:0, protocol:"any", source:"override_deny"};
+
+  // 2. Quarantine group
+  if(group === "quarantine"){
+    if(quarantinePolicy === "learning")
+      return {result:"ALLOW", port:443, protocol:"tcp", source:"quarantine_learning"};
+    else
+      return {result:"DENY",  port:0,   protocol:"any", source:"quarantine_block"};
+  }
+
+  // 3. Override ALLOW
+  if(ov === "allow")
+    return {result:"ALLOW", port:443, protocol:"tcp", source:"override_allow"};
+
+  // 4. Vendor list
+  const entry = listMatch(group, d);
+  if(entry)
+    return {result:"ALLOW", port:entry.port, protocol:entry.protocol, source:"vendor_list", entry};
+
+  // 5. Behavioral consensus
+  if(isConsensus(group, d))
+    return {result:"ALLOW", port:443, protocol:"tcp", source:"consensus"};
+
+  // 6. Default deny
+  return {result:"DENY", port:0, protocol:"any", source:"default_deny"};
+}
+
+// Mirrors TableEntry insertion in _add_ips_to_table()
+// port+protocol come from LegitimationDecision — required fields
+function pfAdd(ip, group, port, protocol, ttl){
+  const now = new Date();
+  const exp = ttl===null ? "permanent"
+            : new Date(now.getTime()+ttl*1000).toLocaleTimeString('it-IT',{hour12:false});
+  PF_TABLE[ip] = {group, port, protocol, ttl, inserted:ts(), expires:exp};
+}
+
+// Mirrors PlatformBase.ip_in_table()
+function pfHas(ip){ return !!PF_TABLE[ip]; }
+
+// Mirrors DiodlCache.get_ptr() — hit/miss, cached result
+function getPtr(ip){ return PTR_CACHE[ip] || null; }
+
+// ---------------------------------------------------------------------------
+// DNS query handler — mirrors _handle_reply() in diodl.py
+// Steps:
+//   1. Interface check
+//   2. Pass list (_is_passlist)
+//   3. OUI → group (_resolve_group)
+//   4. Consensus observe (before policy check)
+//   5. Legitimation check (LegitimationPolicy.check)
+//   6. DENY → synthesise REFUSED, no pf rule
+//   7. ALLOW → cache check (ip_in_table), then add to pf table (blocking or async)
+// ---------------------------------------------------------------------------
+function processDNS(mac, domain, iface, resolvedIp, ttl){
+  const timing          = document.getElementById('timing-mode').value;
+  const quarantinePolicy = document.getElementById('quarantine-mode').value; // "block"|"learning"
+  const steps = [];
+
+  // 1. Interface
+  steps.push({label:"Interface check", detail:`${iface} — monitored`, cls:"s-pass", marker:"✓"});
+
+  // 2. Pass list — _is_passlist()
+  if(isPasslisted(mac)){
+    steps.push({label:"Pass list", detail:`${mac} — listed, full bypass (no processing, no logging)`, cls:"s-pass", marker:"✓"});
+    steps.push({label:"Outcome", detail:"Bypassed — pass list", cls:"s-allow_warn", marker:"~"});
+    addLog("allow_warn", `[${iface}] ${mac} — pass list bypass`);
+    return {steps, outcome:"allow_warn"};
+  }
+  steps.push({label:"Pass list", detail:`${mac} — not listed`, cls:"s-info", marker:"·"});
+
+  // 3. OUI → group — _resolve_group()
+  const {group, cached} = resolveGroup(mac);
+  const cNote = cached ? " (GROUP_CACHE hit)" : " (OUI_DB lookup)";
+  if(group === "quarantine"){
+    steps.push({label:"OUI → group", detail:`${ouiPrefix(mac)} — unknown OUI → quarantine${cNote}`, cls:"s-warn", marker:"!"});
+  } else {
+    steps.push({label:"OUI → group", detail:`${ouiPrefix(mac)} → ${group}${cNote}`, cls:"s-info", marker:"·"});
+  }
+
+  // 4. Consensus observe — always, before policy check
+  consensusObserve(group, domain, mac);
+  const devCount = Object.keys(CONSENSUS_DEVICES[group]||{}).length;
+  steps.push({label:"Consensus.observe()", detail:`${group}/${domain} [mac=${mac}] — active devices: ${devCount}`, cls:"s-info", marker:"·"});
+
+  // 5. Legitimation check — LegitimationPolicy.check()
+  const decision = legitimationCheck(group, domain, quarantinePolicy);
+
+  // 6. DENY path
+  if(decision.result === "DENY"){
+    let detail, src;
+    switch(decision.source){
+      case "override_deny":    src="override DENY"; detail=`${domain} — manual override deny`; break;
+      case "quarantine_block": src="quarantine/block"; detail=`${domain} — quarantine group, policy=block`; break;
+      default:                 src="default_deny";  detail=`${domain} — not in ${group} list, no consensus`; break;
+    }
+    steps.push({label:`Legitimation: ${src}`, detail, cls:"s-block", marker:"✗"});
+    steps.push({label:"DNS → REFUSED", detail:"Response synthesised REFUSED — no pf rule created", cls:"s-block", marker:"✗"});
+    steps.push({label:"Outcome", detail:`Blocked (source: ${decision.source})`, cls:"s-block", marker:"✗"});
+    addLog("block", `[${iface}] DENY mac=${mac} group=${group} domain=${domain} source=${decision.source}`);
+    return {steps, outcome:"block"};
+  }
+
+  // 7. ALLOW path — describe legitimation source
+  let srcLabel;
+  switch(decision.source){
+    case "override_allow":      srcLabel=`override ALLOW → tcp/443`; break;
+    case "quarantine_learning": srcLabel=`quarantine/learning → tcp/443 (no pf rule in v0.1)`; break;
+    case "vendor_list":         srcLabel=`vendor list → ${decision.protocol}/${decision.port}`; break;
+    case "consensus":           srcLabel=`behavioral consensus (≥${CONSENSUS_THRESHOLD*100}%) → tcp/443`; break;
+    default:                    srcLabel=decision.source;
+  }
+  steps.push({label:`Legitimation: ${decision.source}`, detail:`${domain} — ${srcLabel}`, cls:"s-pass", marker:"✓"});
+
+  // In quarantine/learning mode diodl.py must NOT add pf rules
+  if(decision.source === "quarantine_learning"){
+    steps.push({label:"pf table", detail:"quarantine/learning — observation only, no pf rule added", cls:"s-warn", marker:"!"});
+    steps.push({label:"DNS response", detail:"Forwarded", cls:"s-pass", marker:"✓"});
+    steps.push({label:"Outcome", detail:"Allowed (learning — no firewall rule)", cls:"s-allow", marker:"✓"});
+    addLog("allow", `[${iface}] ALLOW mac=${mac} group=${group} domain=${domain} source=quarantine_learning`);
+    return {steps, outcome:"allow"};
+  }
+
+  // ip_in_table() — cache hit check
+  if(pfHas(resolvedIp)){
+    const e = PF_TABLE[resolvedIp];
+    steps.push({label:"ip_in_table()", detail:`${resolvedIp} — already in diodl_${e.group}_dst (expires ${e.expires})`, cls:"s-pass", marker:"✓"});
+    steps.push({label:"DNS response", detail:"Forwarded — zero latency (cache hit)", cls:"s-pass", marker:"✓"});
+    steps.push({label:"Outcome", detail:"Allowed — cache hit", cls:"s-allow", marker:"✓"});
+    addLog("allow", `[${iface}] ALLOW mac=${mac} group=${group} domain=${domain} (${resolvedIp}) — cache hit`);
+    return {steps, outcome:"allow"};
+  }
+  steps.push({label:"ip_in_table()", detail:`${resolvedIp} — not in table`, cls:"s-info", marker:"·"});
+
+  // add_to_table() + ttl_mgr.register() — blocking or async
+  if(timing === "blocking"){
+    // pfctl before forwarding response — no race condition
+    pfAdd(resolvedIp, group, decision.port, decision.protocol, ttl);
+    const exp = PF_TABLE[resolvedIp].expires;
+    steps.push({label:"add_to_table()", detail:`diodl_${group}_dst ← ${resolvedIp} ${decision.protocol}/${decision.port}, expires ${exp}`, cls:"s-pass", marker:"✓"});
+    steps.push({label:"ttl_mgr.register()", detail:`tracking TTL=${ttl}s for ${resolvedIp}/${group}`, cls:"s-info", marker:"·"});
+    steps.push({label:"DNS response", detail:"Forwarded after pfctl (~2ms) — no race condition", cls:"s-pass", marker:"✓"});
+  } else {
+    // async: DNS response first, pfctl in background thread
+    steps.push({label:"DNS response", detail:"Forwarded immediately — async mode", cls:"s-pass", marker:"✓"});
+    pfAdd(resolvedIp, group, decision.port, decision.protocol, ttl);
+    const exp = PF_TABLE[resolvedIp].expires;
+    steps.push({label:"add_to_table() [bg]", detail:`diodl_${group}_dst ← ${resolvedIp} ${decision.protocol}/${decision.port}, ~2ms later, expires ${exp}`, cls:"s-info", marker:"·"});
+    steps.push({label:"ttl_mgr.register()", detail:`tracking TTL=${ttl}s for ${resolvedIp}/${group}`, cls:"s-info", marker:"·"});
+  }
+
+  steps.push({label:"Outcome", detail:`Allowed — pf rule active (source: ${decision.source})`, cls:"s-allow", marker:"✓"});
+  addLog("allow", `[${iface}] ALLOW mac=${mac} group=${group} domain=${domain} port=${decision.protocol}/${decision.port} source=${decision.source}`);
+  return {steps, outcome:"allow"};
+}
+
+// ---------------------------------------------------------------------------
+// Hardcoded IP handler — mirrors _HardcodedIpPoller._handle() in diodl.py
+// Steps:
+//   1. Default deny already blocked connection → pf log entry
+//   2. _is_passlist() for source device
+//   3. DiodlCache.get_ptr() — cache-first, no pf rule ever added
+//   4. Static whitelist check → ALLOW_WARN (logged) or BLOCK_HIGH (dashboard flag)
+//   NOTE: hardcoded IP detection NEVER adds pf rules — detection only.
+//         pf already blocked the connection. Dashboard flags it for review.
+// ---------------------------------------------------------------------------
+function processHardcoded(mac, ip, iface){
+  const steps = [];
+
+  // Hardcoded IP path: pf block log → DIoDL reads
+  steps.push({label:"pf block log", detail:`${iface} — connection blocked, no prior DNS`, cls:"s-warn", marker:"!"});
+  steps.push({label:"read_block_log()", detail:`src=${mac} dst=${ip} — hardcoded IP detected`, cls:"s-warn", marker:"!"});
+
+  // Pass list check
+  if(isPasslisted(mac)){
+    steps.push({label:"Pass list", detail:`${mac} — listed, skip processing`, cls:"s-pass", marker:"✓"});
+    steps.push({label:"Outcome", detail:"Pass-listed device — event ignored", cls:"s-allow_warn", marker:"~"});
+    addLog("allow_warn", `[${iface}] ${mac} — pass-listed device, hardcoded IP event skipped`);
+    return {steps, outcome:"allow_warn"};
+  }
+  steps.push({label:"Pass list", detail:`${mac} — not listed`, cls:"s-info", marker:"·"});
+
+  // PTR lookup — DiodlCache.get_ptr() first, then platform_ptr() if miss
+  const p = getPtr(ip);
+  const ptrDetail = p ? `${p} (cached)` : "no PTR record";
+  steps.push({label:"cache.get_ptr()", detail:`${ip} → ${ptrDetail} — context only, no pf rule`, cls:"s-info", marker:"·"});
+
+  // Static whitelist check — {ip: group_str}
+  const wlGroup = STATIC_WHITELIST[ip];
+  if(wlGroup){
+    // ALLOW_WARN: whitelisted, but always logged (hardcoded IP is still anomalous)
+    // No pf rule added — static whitelist is a separate pf table managed by admin
+    steps.push({label:"static_ip_whitelist", detail:`${ip} — whitelisted for group=${wlGroup}`, cls:"s-pass", marker:"✓"});
+    steps.push({label:"Outcome", detail:"allow_warn — whitelisted hardcoded IP, always logged", cls:"s-allow_warn", marker:"~"});
+    addLog("allow_warn", `hardcoded-ip: [ALLOW_WARN] src=${mac} dst=${ip} ptr=${p||"none"} — whitelisted group=${wlGroup}`);
+    return {steps, outcome:"allow_warn"};
+  }
+
+  // Not whitelisted → high priority flag in dashboard
+  steps.push({label:"static_ip_whitelist", detail:`${ip} — not whitelisted`, cls:"s-block", marker:"✗"});
+  steps.push({label:"Outcome", detail:"block — HIGH PRIORITY, dashboard flag", cls:"s-block", marker:"✗"});
+  addLog("block", `hardcoded-ip: [BLOCK_HIGH] src=${mac} dst=${ip} ptr=${p||"none"} — no prior DNS, not whitelisted`);
+  return {steps, outcome:"block"};
+}
+
+// ---------------------------------------------------------------------------
+// Log, stats, render helpers
+// ---------------------------------------------------------------------------
+
+function addLog(level, msg){
+  const filter = document.getElementById('log-filter').value;
+  // Only show events at or above the selected severity
+  if(sev(level) < sev(filter)) return;
+  logEntries.unshift({ts:ts(), level, msg});
+  renderLog();
+}
+
+function renderLog(){
+  const el = document.getElementById('log-entries');
+  if(!logEntries.length){el.innerHTML='<div class="log-empty">No events.</div>';return;}
+  el.innerHTML = logEntries.map(e=>
+    `<div class="log-entry ${e.level}">[${e.ts}] ${e.level.toUpperCase().padEnd(10)} ${e.msg}</div>`
+  ).join('');
+}
+
+function clearLog(){
+  logEntries=[];
+  renderLog();
+}
+
+function renderPF(){
+  const el = document.getElementById('pf-entries');
+  const keys = Object.keys(PF_TABLE);
+  if(!keys.length){el.innerHTML='<div class="pf-empty">Empty.</div>';return;}
+  el.innerHTML = keys.map(ip=>{
+    const e = PF_TABLE[ip];
+    return `<div class="pf-entry"><span class="pf-ip">${ip}</span><span>group=${e.group}</span><span>${e.protocol}/${e.port}</span><span>inserted=${e.inserted}</span><span>expires=${e.expires}</span></div>`;
+  }).join('');
+}
+
+function updateStats(outcome){
+  counts[outcome] = (counts[outcome]||0)+1;
+  ['allow','allow_warn','block'].forEach(k=>{
+    const el = document.getElementById('ct-'+k);
+    if(el) el.textContent = counts[k]||0;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Test cases
+// ---------------------------------------------------------------------------
+const CASES = [
+  {
+    title:"DNS — vendor list match (blocking)",
+    desc:"api.meross.com in meross list → tcp/443, blocking mode: pfctl before response",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","api.meross.com","IoT_VLAN","1.2.3.4",300),
+  },
+  {
+    title:"DNS — cache hit (ip_in_table)",
+    desc:"Same IP already in pf table → zero latency, no pfctl call",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","api.meross.com","IoT_VLAN","1.2.3.4",300),
+  },
+  {
+    title:"DNS — default deny",
+    desc:"evil-c2.net not in vendor list, no consensus → REFUSED, no pf rule",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","evil-c2.net","IoT_VLAN","9.0.0.1",300),
+  },
+  {
+    title:"DNS — override DENY",
+    desc:"override-deny.com has manual DENY override for meross → wins over list",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","override-deny.com","IoT_VLAN","10.0.0.1",300),
+  },
+  {
+    title:"DNS — override ALLOW",
+    desc:"override-allow.net has manual ALLOW override → tcp/443 even with no list entry",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","override-allow.net","IoT_VLAN","10.0.0.2",300),
+  },
+  {
+    title:"DNS — wildcard list match",
+    desc:"sub.meross.com matches *.meross.com wildcard entry → tcp/443",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","sub.meross.com","IoT_VLAN","1.2.3.5",300),
+  },
+  {
+    title:"DNS — MQTT port (tcp/8883)",
+    desc:"mqtt.meross.com → PolicyEntry port=8883 protocol=tcp",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","mqtt.meross.com","IoT_VLAN","1.2.3.6",300),
+  },
+  {
+    title:"DNS — NTP port (udp/123)",
+    desc:"time.cloudflare.com → PolicyEntry port=123 protocol=udp",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","time.cloudflare.com","IoT_VLAN","1.1.1.1",300),
+  },
+  {
+    title:"Pass list device",
+    desc:"dd:ee:ff:44:55:66 → isPasslisted()=true, full bypass, no legitimation",
+    fn:()=>processDNS("dd:ee:ff:44:55:66","api.philips.com","IoT_VLAN","2.2.2.2",300),
+  },
+  {
+    title:"Unknown OUI — quarantine block",
+    desc:"ff:00:aa unknown OUI → quarantine, policy=block → source=quarantine_block",
+    fn:()=>processDNS("ff:00:aa:11:bb:22","api.meross.com","IoT_VLAN","3.3.3.3",300),
+  },
+  {
+    title:"Unknown OUI — quarantine learning",
+    desc:"Same MAC, quarantine policy=learning → source=quarantine_learning, no pf rule",
+    fn:()=>processDNS("ff:00:aa:11:bb:22","api.meross.com","IoT_VLAN","3.3.3.3",300),
+  },
+  {
+    title:"Behavioral consensus",
+    desc:"Run 3+ times to accumulate ≥80% consensus — domain allowed via ConsensusTracker",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","consensus-domain.net","IoT_VLAN","7.7.7.7",300),
+  },
+  {
+    title:"Async timing mode",
+    desc:"Set timing=Async above — DNS forwarded first, pfctl in background thread",
+    fn:()=>processDNS("aa:bb:cc:11:22:33","iot.meross.com","LAN","5.5.5.5",300),
+  },
+  {
+    title:"Hardcoded IP — static whitelist",
+    desc:"5.6.7.8 in static_ip_whitelist → allow_warn, always logged, NO pf rule added",
+    fn:()=>processHardcoded("aa:bb:cc:11:22:33","5.6.7.8","IoT_VLAN"),
+  },
+  {
+    title:"Hardcoded IP — not whitelisted",
+    desc:"9.9.9.1 not in whitelist → BLOCK_HIGH, dashboard flag, PTR from cache",
+    fn:()=>processHardcoded("aa:bb:cc:11:22:33","9.9.9.1","IoT_VLAN"),
+  },
+  {
+    title:"Hardcoded IP — pass-listed device",
+    desc:"Pass-listed device generates block log → _handle() returns early, event ignored",
+    fn:()=>processHardcoded("dd:ee:ff:44:55:66","9.9.9.1","IoT_VLAN"),
+  },
+];
+
+function renderCaseList(){
+  const el = document.getElementById('case-list');
+  el.innerHTML = CASES.map((c,i)=>`
+    <div class="case-item${i===selectedCase?' active':''}" onclick="selectCase(${i})">
+      <div class="case-num">Case ${i+1}</div>
+      <div class="case-title">${c.title}</div>
+    </div>
+  `).join('');
+}
+
+function selectCase(i){
+  selectedCase=i;
+  renderCaseList();
+  document.getElementById('case-title').textContent = CASES[i].title;
+  document.getElementById('case-desc').textContent  = CASES[i].desc;
+  document.getElementById('pipeline').innerHTML = '<div style="color:var(--muted);font-family:var(--mono);font-size:12px;padding:8px 0">Press Run to execute.</div>';
+  document.getElementById('outcome-row').style.display='none';
+}
+
+function runTest(){
+  const c = CASES[selectedCase];
+  const {steps, outcome} = c.fn();
+  const pipe = document.getElementById('pipeline');
+  pipe.innerHTML='';
+
+  steps.forEach((s,i)=>{
+    const div = document.createElement('div');
+    div.className=`step ${s.cls}`;
+    div.innerHTML=`<span class="step-marker">${s.marker}</span><span class="step-label">${s.label}</span><span class="step-detail">${s.detail}</span>`;
+    pipe.appendChild(div);
+    setTimeout(()=>div.classList.add('visible'), i*120);
+  });
+
+  setTimeout(()=>{
+    const row = document.getElementById('outcome-row');
+    const val = document.getElementById('outcome-val');
+    val.textContent = outcome.toUpperCase();
+    val.className = `outcome-val ${outcome}`;
+    row.style.display='flex';
+    updateStats(outcome);
+    renderPF();
+    renderLog();
+  }, steps.length*120+100);
+}
+
+renderCaseList();
+selectCase(0);
+</script>
+</body>
+</html>
